@@ -1,4 +1,4 @@
 globals {
-  version  = "24"
+  version  = "25"
   workload = "product"
 }
