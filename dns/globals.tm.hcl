@@ -1,4 +1,4 @@
 globals {
   workload = "network"
-  version  = "24"
+  version  = "25"
 }
