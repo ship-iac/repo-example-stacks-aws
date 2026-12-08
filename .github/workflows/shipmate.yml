@@ -39,106 +39,21 @@ on:
         description: Command comment id (plan, apply and unlock)
         required: false
         default: ''
-# Deny by default: each job grants its own permissions, so a job that loses its block gets none.
+# Deny by default: the job grants its own permissions, so if it loses its block it gets none.
 permissions: {}
 jobs:
-  # Names the plan checks `plan / <env> / <stack>` (`<caller job> / <callee job>`),
-  # the names the plan comment links to.
-  plan:
-    name: plan
-    # `github.event.inputs` reads under pull_request_target too, and the concurrency group
-    # relies on it. apply and unlock use `inputs.*`, the only form that applies declared
-    # defaults, so an omitted `environment` reads as ''.
-    if: (github.event_name == 'pull_request_target' && github.event.action != 'closed') || (github.event_name == 'workflow_dispatch' && github.event.inputs.verb == 'plan')
-    concurrency:
-      group: plan-${{ github.event.pull_request.number || github.event.inputs.pr_number }}
-      # A ready run, a dispatched plan and any re-run wait for the run in flight;
-      # a push, open or reopen run cancels it.
-      cancel-in-progress: ${{ github.event_name == 'pull_request_target' && github.event.action != 'ready_for_review' && github.run_attempt == '1' }}
-    uses: ship-iac/shipmate/.github/workflows/plan.yml@cb54e35a9fa64351e4bbd0e5beb2f16d07439646 # v0.61.1
-    # Required: the callee is capped by these; fewer kills the run with no log.
-    permissions:
-      contents: read
-      pull-requests: read
-      id-token: write
-    secrets: &engine-secrets
+  # Load-bearing id: every engine check name starts with it (`shipmate / plan / <env> / <stack>`).
+  shipmate:
+    uses: ship-iac/shipmate/.github/workflows/entry.yml@c3f40eb2ee78f68b07ed716d76d108c00b108e2c # v0.62.0
+    # Required: every engine job is capped by these; fewer kills the run with no log.
+    permissions: { contents: read, checks: read, actions: read, issues: write, pull-requests: write, id-token: write }
+    secrets:
       SHIPMATE_APP_PRIVATE_KEY: ${{ secrets.SHIPMATE_APP_PRIVATE_KEY }}
       SHIPMATE_ENCRYPTION_KEY: ${{ secrets.SHIPMATE_ENCRYPTION_KEY }}
       # Keep even without a repository secret: it passes the `<env>-plan` / `<env>-apply`
       # environment's envelope through. Delete it and nothing arrives.
       SHIPMATE_SECRETS: ${{ secrets.SHIPMATE_SECRETS }}
     # Runner for engine jobs but those on ubuntu-slim (docs/aws.md §Runner choice);
-    # `*runner` reuses it, drift files set their own. ubuntu-latest for x64.
+    # ubuntu-latest for x64.
     with:
-      runs_on: &runner ubuntu-26.04-arm
-  # Releases the pull request's cell locks, merged or not.
-  release:
-    if: github.event_name == 'pull_request_target' && github.event.action == 'closed'
-    # Its own group: the plan group cancels the run in flight.
-    concurrency:
-      group: release-${{ github.event.pull_request.number }}
-      cancel-in-progress: false
-    uses: ship-iac/shipmate/.github/workflows/release.yml@cb54e35a9fa64351e4bbd0e5beb2f16d07439646 # v0.61.1
-    permissions: {}
-    secrets:
-      SHIPMATE_APP_PRIVATE_KEY: ${{ secrets.SHIPMATE_APP_PRIVATE_KEY }}
-    with:
-      runs_on: *runner
-  comment-ops:
-    name: comment
-    # The engine drops comments on issues; this only selects the event.
-    if: github.event_name == 'issue_comment'
-    uses: ship-iac/shipmate/.github/workflows/comment-ops.yml@cb54e35a9fa64351e4bbd0e5beb2f16d07439646 # v0.61.1
-    permissions:
-      contents: read
-      issues: write
-      pull-requests: write
-      actions: read
-    secrets:
-      SHIPMATE_APP_PRIVATE_KEY: ${{ secrets.SHIPMATE_APP_PRIVATE_KEY }}
-    with:
-      runs_on: *runner
-  deploy:
-    # Display only: the job path reads `shipmate / deploy / waves / lane <k> of <n> / L<i>-W<w> / <env> / <stack> / apply`.
-    name: deploy
-    if: github.event_name == 'push'
-    concurrency:
-      group: deploy-main
-      cancel-in-progress: false
-    uses: ship-iac/shipmate/.github/workflows/deploy.yml@cb54e35a9fa64351e4bbd0e5beb2f16d07439646 # v0.61.1
-    permissions: { contents: read, checks: read, pull-requests: read, actions: read, id-token: write }
-    secrets: *engine-secrets
-    with:
-      runs_on: *runner
-  apply:
-    if: github.event_name == 'workflow_dispatch' && inputs.verb == 'apply'
-    uses: ship-iac/shipmate/.github/workflows/apply.yml@cb54e35a9fa64351e4bbd0e5beb2f16d07439646 # v0.61.1
-    permissions: { contents: read, checks: read, pull-requests: read, actions: read, id-token: write }
-    secrets: *engine-secrets
-    with:
-      environment: ${{ inputs.environment }}
-      ref: ${{ inputs.ref }}
-      pr_number: ${{ inputs.pr_number }}
-      runs_on: *runner
-  # Dispatched by the autoplan when its plan covers an `apply_mode: auto` environment;
-  # no comment selects it.
-  auto:
-    if: github.event_name == 'workflow_dispatch' && inputs.verb == 'auto'
-    uses: ship-iac/shipmate/.github/workflows/apply.yml@cb54e35a9fa64351e4bbd0e5beb2f16d07439646 # v0.61.1
-    permissions: { contents: read, checks: read, pull-requests: read, actions: read, id-token: write }
-    secrets: *engine-secrets
-    with:
-      auto: true
-      ref: ${{ inputs.ref }}
-      pr_number: ${{ inputs.pr_number }}
-      runs_on: *runner
-  unlock:
-    if: github.event_name == 'workflow_dispatch' && inputs.verb == 'unlock'
-    uses: ship-iac/shipmate/.github/workflows/unlock.yml@cb54e35a9fa64351e4bbd0e5beb2f16d07439646 # v0.61.1
-    permissions: { contents: read, checks: read, pull-requests: write, actions: read, id-token: write }
-    secrets:
-      SHIPMATE_SECRETS: ${{ secrets.SHIPMATE_SECRETS }}
-    with:
-      environment: ${{ inputs.environment }}
-      ref: ${{ inputs.ref }}
-      runs_on: *runner
+      runs_on: ubuntu-26.04-arm
