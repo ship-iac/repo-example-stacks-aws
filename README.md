@@ -26,8 +26,10 @@ against the folder-per-env and workspace-per-env layouts.)
 
 ## What this repo tests
 
-`.github/workflows/shipmate.yml` and `.github/workflows/shipmate-drift.yml` pin every
-engine workflow they call by commit SHA. Four of them run on their own trigger:
+`.github/workflows/shipmate.yml` is one job, `shipmate`, calling the engine's `entry.yml`,
+which routes each event to the engine workflow for it; `.github/workflows/shipmate-drift.yml`
+calls `drift.yml`. Both pin the engine by commit SHA. Four engine workflows run on their own
+trigger:
 
 | Workflow | Trigger | What it does |
 |----------|---------|--------------|
