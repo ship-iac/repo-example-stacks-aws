@@ -1,6 +1,7 @@
-# Dynamic backend: the layout derives `TF_VAR_env` from each environment's own name
-# and `TF_VAR_region` from its `region`. Under `tf_vars` every environment in the matrix
-# needs an entry with a non-empty region, or the run refuses at detect.
+# Dynamic backend: one stack directory runs once per environment, so each entry's
+# `vars` sets the variables that tell its cells apart (the backend key reads
+# `var.env` and `var.region`). Under `tf_vars` every environment a run checks needs an
+# entry with non-empty `vars`, and no two entries may set the same `vars`.
 layout: tf_vars
 
 # `plan` and `apply` are separate roles: the plan role is read-only and reachable from
@@ -8,30 +9,34 @@ layout: tf_vars
 # ARN, resolved at detect, so a rename is a variable edit rather than a pull request.
 # The ARNs stay public in the credentials step's log. Do not set `split: false` here: an
 # unsplit environment reads `aws.apply` on both paths, handing any-branch plan cells the apply role.
+# `region` is where the roles authenticate. dev-eu and dev-us share `dev`, so both cells
+# get its AWS_REGION; every provider sets `region = var.region` and the backend its own.
 identities:
   dev:
     aws:
+      region: eu-west-1
       plan: {vars: DEV_PLAN_ROLE}
       apply: {vars: DEV_APPLY_ROLE}
   sbx:
     aws:
+      region: eu-west-1
       plan: {vars: SBX_PLAN_ROLE}
       apply: {vars: SBX_APPLY_ROLE}
 
 environments:
   dev-eu:
-    region: eu-west-1
     identity: dev
+    vars: {TF_VAR_env: dev-eu, TF_VAR_region: eu-west-1}
 
   # `review: false`: any apply, targeted or bare, reaches dev-us without an approving
   # review; dev-eu and sbx still need one.
   dev-us:
-    region: us-east-1
     identity: dev
+    vars: {TF_VAR_env: dev-us, TF_VAR_region: us-east-1}
     review: false
 
   # dev-eu fully applies first.
   sbx:
-    region: eu-west-1
     identity: sbx
+    vars: {TF_VAR_env: sbx, TF_VAR_region: eu-west-1}
     needs: [dev-eu]
