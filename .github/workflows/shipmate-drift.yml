@@ -7,7 +7,7 @@ permissions: {}
 jobs:
   drift:
     name: sweep
-    uses: ship-iac/shipmate/.github/workflows/drift.yml@447fc7189596c9abc1a50c0855284d8f0204cee0 # v0.67.0
+    uses: ship-iac/shipmate/.github/workflows/drift.yml@52b08e7b472eaadf829fb989448fdfca6cde7c2f # v0.68.0
     permissions:
       contents: read
       id-token: write
