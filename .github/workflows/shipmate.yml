@@ -1,5 +1,5 @@
 name: shipmate
-run-name: shipmate · ${{ inputs.verb || github.event.action || github.event_name }} pr=${{ inputs.pr_number || github.event.pull_request.number || github.event.issue.number }} ref=${{ inputs.ref }} comment=${{ inputs.comment_id }}
+run-name: shipmate · ${{ inputs.verb || github.event.action || github.event_name }} pr=${{ inputs.pr_number || github.event.pull_request.number || github.event.issue.number }} ref=${{ inputs.ref }} comment=${{ inputs.comment_id || github.event.comment.id }}
 on:
   pull_request_target:
     types: [opened, synchronize, reopened, edited, ready_for_review, closed]
@@ -22,7 +22,7 @@ permissions: {}
 jobs:
   # Load-bearing id: every engine check name starts with it (`shipmate / plan / <env> / <stack>`).
   shipmate:
-    uses: ship-iac/shipmate/.github/workflows/entry.yml@447fc7189596c9abc1a50c0855284d8f0204cee0 # v0.67.0
+    uses: ship-iac/shipmate/.github/workflows/entry.yml@52b08e7b472eaadf829fb989448fdfca6cde7c2f # v0.68.0
     # Required: every engine job is capped by these; fewer kills the run with no log.
     permissions: { contents: read, checks: read, actions: read, issues: write, pull-requests: write, id-token: write }
     secrets:
