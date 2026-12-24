@@ -284,7 +284,7 @@ toggling just works; a raw `tofu init` in a stack directory needs it too. The
 state path is unaffected, so there is nothing to migrate.
 
 The chain is the point: **each alias assumes that cell's CI _apply_ role, so a
-local apply assumes the same role as CI's.** A local *plan* is not — CI plans
+local apply assumes the same role as CI's.** A local *plan* does not — CI plans
 under a read-only role, so locally you hold strictly more than a CI plan job
 does. It is also required, not merely tidy. A plain SSO profile fails on every
 stack whose backend carries `assume_role`, because the state role trusts the CI
