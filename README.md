@@ -28,15 +28,15 @@ against the folder-per-env and workspace-per-env layouts.)
 
 `.github/workflows/shipmate.yml` is one job, `shipmate`, calling the engine's `entry.yml`,
 which routes each event to the engine workflow for it; `.github/workflows/shipmate-drift.yml`
-calls `drift.yml`. Both pin the engine by commit SHA. Four engine workflows run on their own
-trigger:
+calls `drift.yml`. Both pin the engine by commit SHA.
 
 | Workflow | Trigger | What it does |
 |----------|---------|--------------|
 | `plan.yml` | pull request | fan out one plan per stack × env, publish plan artifacts, create a pending apply check per cell, gate on `shipmate / gate` |
-| `deploy.yml` | push to `main` | apply the reviewed plans in **waves** (topological levels of the `after` DAG) |
-| `comment-ops.yml` | pull-request comment | run `shipmate plan`, `apply`, `unlock` or `doctor`, dispatching `apply.yml` or `unlock.yml` |
-| `drift.yml` | schedule in `shipmate-drift.yml` | plan every stack × env and open/update/close a drift issue |
+| `apply.yml` | `shipmate apply` comment | apply the reviewed plans in **waves** (topological levels of the `after` DAG), before the merge |
+| `post-merge.yml` | push to `main` | apply nothing: report cells left unapplied, save the provider cache, re-plan open pull requests |
+| `unlock.yml` | `shipmate unlock` comment | release a stranded state lock |
+| `drift.yml` | schedule in `shipmate-drift.yml` | plan every stack × env and open or update one pull request per drifted environment |
 
 Run a drift sweep by hand with `gh workflow run shipmate-drift.yml`.
 
@@ -88,7 +88,7 @@ repo-example-stacks-aws/
 ├── terramate.tm.hcl      # project root marker
 ├── .github/shipmate-config.yml # environment table: layout, identities, variables, apply order
 ├── .github/workflows/
-│   ├── shipmate.yml      # plan, comment ops, deploy, apply, unlock; SHA-pinned
+│   ├── shipmate.yml      # plan, comment ops, apply, unlock, post-merge; SHA-pinned
 │   ├── shipmate-drift.yml # drift sweep, SHA-pinned
 │   └── test-approve.yml  # bot-approval harness for tests
 ├── root.tm.hcl           # shared globals + generate_hcl blocks,
@@ -147,7 +147,7 @@ The graph is **not** duplicated per environment. `dns` runs only under
 `tenant-a`, `tenant-b` straddle both — the *same* directory applied twice, once
 per environment, chosen purely by the `TF_VAR_env`/`TF_VAR_region` exported
 before `tofu`. Ordering (`after`) is stack-to-stack, not per-environment. This
-DAG is what `deploy.yml` walks in waves.
+DAG is what `apply.yml` walks in waves.
 
 Confirm it:
 
@@ -236,12 +236,9 @@ SDK default chain applies, and CI runs on the OIDC credentials
 `configure-aws-credentials` puts in the environment — byte-identical to the
 behavior before profiles existed. Nothing to set when an environment is added.
 
-The default is `false` and not `true` because **the apply path cannot set it**.
-The engine's reusable apply workflow forwards exactly `TF_VAR_env`,
-`TF_VAR_region` and `TF_WORKSPACE`, and a consumer calling a reusable workflow
-via `jobs.<id>.uses` may not add `env:`. A `true` default plans green locally
-and dies on the first real apply. Local, which has a shell, carries the
-override.
+The default is `false` and not `true` because **a CI cell has no profile to use**:
+it holds the OIDC session and no `~/.aws/config`. A `true` default plans green
+locally and fails in CI. Local, which has a shell, carries the override.
 
 ### Running under profiles
 
