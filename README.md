@@ -35,7 +35,7 @@ calls `drift.yml`. Both pin the engine by commit SHA.
 | `plan.yml` | pull request | fan out one plan per stack × env, publish plan artifacts, create a pending apply check per cell, gate on `shipmate / gate` |
 | `apply.yml` | `shipmate apply` comment | apply the reviewed plans in **waves** (topological levels of the `after` DAG), before the merge |
 | `post-merge.yml` | push to `main` | apply nothing: report cells left unapplied, save the provider cache, re-plan open pull requests |
-| `unlock.yml` | `shipmate unlock` comment | release a stranded state lock |
+| `unlock.yml` | `shipmate unlock <env>` comment | release a stranded state lock |
 | `drift.yml` | schedule in `shipmate-drift.yml` | plan every stack × env and open or update one pull request per drifted environment |
 
 Run a drift sweep by hand with `gh workflow run shipmate-drift.yml`.
@@ -284,7 +284,7 @@ toggling just works; a raw `tofu init` in a stack directory needs it too. The
 state path is unaffected, so there is nothing to migrate.
 
 The chain is the point: **each alias assumes that cell's CI _apply_ role, so a
-local apply is byte-identical to CI's apply.** A local *plan* is not — CI plans
+local apply assumes the same role as CI's.** A local *plan* is not — CI plans
 under a read-only role, so locally you hold strictly more than a CI plan job
 does. It is also required, not merely tidy. A plain SSO profile fails on every
 stack whose backend carries `assume_role`, because the state role trusts the CI
